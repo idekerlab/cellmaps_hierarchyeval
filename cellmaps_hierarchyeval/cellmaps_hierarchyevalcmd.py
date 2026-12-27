@@ -183,7 +183,8 @@ def get_model_prompt_from_string(o_prompt):
     :return: model, prompt
     :rtype: tuple
     """
-    split_prompt = o_prompt.split(',')
+    # only split on first comma since the prompt can contain commas
+    split_prompt = o_prompt.split(',', 1)
     model = split_prompt[0]
     prompt = None
     if len(split_prompt) > 1:

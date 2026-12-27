@@ -89,3 +89,10 @@ class TestCellmapshierarchyeval(unittest.TestCase):
 
         finally:
             shutil.rmtree(temp_dir)
+
+    def test_get_model_prompt_from_string_prompt_with_commas(self):
+        res = cellmaps_hierarchyevalcmd.get_model_prompt_from_string('modela,Be brief, name these: {GENE_SET}')
+        self.assertEqual(('modela', 'Be brief, name these: {GENE_SET}'), res)
+
+        self.assertEqual(('modela', None),
+                         cellmaps_hierarchyevalcmd.get_model_prompt_from_string('modela'))

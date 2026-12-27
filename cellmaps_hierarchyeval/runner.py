@@ -650,7 +650,7 @@ class GeneSetAgentAnnotator(object):
                 continue
             if len(gene_names) < self._min_comp_size:
                 logger.debug('Skipping node: ' + str(node_id) +
-                             ' has only ' + len(gene_names) +
+                             ' has only ' + str(len(gene_names)) +
                              '  which is below threshold of ' +
                              str(self._min_comp_size))
                 continue
