@@ -13,7 +13,7 @@ from ndex2.cx2 import CX2Network
 from cellmaps_utils import constants
 
 from cellmaps_hierarchyeval.runner import BaseNetworkHelper, CX2NetworkHelper, \
-    NiceCXNetworkHelper
+    GeneSetAgentAnnotator, NiceCXNetworkHelper
 
 
 class TestCellmapshierarchyevalHelpers(unittest.TestCase):
@@ -162,4 +162,18 @@ class TestCellmapshierarchyevalHelpers(unittest.TestCase):
             if os.path.exists(test_output_path):
                 os.remove(test_output_path)
 
+    def test_geneset_agent_annotator_skips_small_assemblies(self):
+        hierarchy = CX2Network()
+        small_id = hierarchy.add_node(attributes={'CD_MemberList': 'A B C'})
+        large_id = hierarchy.add_node(attributes={'CD_MemberList': 'A B C D'})
+        agent = MagicMock()
+        agent.get_attribute_name_prefix.return_value = 'foo::'
+        agent.annotate_gene_set.return_value = ('someproc', '0.50', 'output')
 
+        annotator = GeneSetAgentAnnotator()
+        annotator.set_hierarchy_helper(self.cx2_hierarchy_helper)
+        annotator.annotate_hierarchy(geneset_agent=agent, hierarchy=hierarchy)
+
+        agent.annotate_gene_set.assert_called_once_with(gene_names=['A', 'B', 'C', 'D'])
+        self.assertFalse('foo::_process' in hierarchy.get_node(small_id)['v'])
+        self.assertEqual('someproc', hierarchy.get_node(large_id)['v']['foo::_process'])

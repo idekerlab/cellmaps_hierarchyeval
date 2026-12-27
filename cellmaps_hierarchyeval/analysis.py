@@ -411,10 +411,14 @@ class OllamaRestServiceGenesetAgent(GenesetAgent):
         :return: (response from LLM as str, error message as str or None)
         :rtype: tuple
         """
-        retries = 0
         backoff_time = self._retry_wait
         auth_creds = self._get_auth_creds()
-        while retries < self._max_retries:
+        last_error = None
+        for attempt in range(self._max_retries):
+            if attempt > 0:
+                logger.error('Retrying in ' + str(backoff_time) + ' seconds')
+                time.sleep(backoff_time)
+                backoff_time *= 2  # Double the backoff time for the next retry
             try:
                 response = requests.post(self._rest_url, json=query,
                                          timeout=self._timeout,
@@ -424,30 +428,23 @@ class OllamaRestServiceGenesetAgent(GenesetAgent):
                 if response.status_code == 200:
                     # return the response
                     return response.json()['response'], None
-                elif response.status_code in [500, 502, 503, 504]:
-                    logger.info(response.text)
-                    logger.error('Encountering server issue ' + str(response.status_code) +
-                                 '. Retrying in ' + str(backoff_time) + ' seconds')
-                    time.sleep(self._retry_wait)
-                    retries += 1
-                    backoff_time *= 2
-                else:
-                    logger.info(response.text)
+
+                logger.info(response.text)
+                if response.status_code not in [500, 502, 503, 504]:
                     error_message = 'The request failed with status code: ' + str(response.status_code)
                     logger.error(error_message)
                     return None, error_message
-            except requests.exceptions.RequestException as e:
-                logger.error(response.text)
-                logger.error('status code: ' + str(response.status_code))
-                logger.error('The request failed with an exception: ' + str(e) +
-                             ' Retrying in ' + str(backoff_time) + ' seconds')
-                time.sleep(backoff_time)
-                retries += 1
-                backoff_time *= 2  # Double the backoff time for the next retry
+                last_error = 'status code ' + str(response.status_code)
+                logger.error('Encountering server issue: ' + last_error)
+            except (requests.exceptions.ConnectionError,
+                    requests.exceptions.Timeout) as e:
+                # There is no response in this case
+                last_error = str(e)
+                logger.error('The request failed with an exception: ' + last_error)
             except Exception as e:
                 logger.error('An unexpected error occurred: ' + str(e))
                 return None, str(e)
-            return None, "Error: Max retries exceeded, last response error was: " + str(response.status_code)
+        return None, 'Error: Max retries exceeded, last error was: ' + str(last_error)
 
     def annotate_gene_set(self, gene_names=None):
         """
